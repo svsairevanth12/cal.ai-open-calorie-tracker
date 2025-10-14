@@ -33,18 +33,18 @@ export default function AddMealScreen() {
       return;
     }
 
-    const result = await ImagePicker.launchImagePickerAsync({
-      mediaTypes: ['images'],
+    const pickerResult = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.8,
       base64: true,
     });
 
-    if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
+    if (!pickerResult.canceled && pickerResult.assets[0]) {
+      setImageUri(pickerResult.assets[0].uri);
       setResult(null);
-      analyzeImage(result.assets[0].base64!, result.assets[0].uri);
+      analyzeImage(pickerResult.assets[0].base64!, pickerResult.assets[0].uri);
     }
   };
 
@@ -56,17 +56,17 @@ export default function AddMealScreen() {
       return;
     }
 
-    const result = await ImagePicker.launchCameraAsync({
+    const cameraResult = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.8,
       base64: true,
     });
 
-    if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
+    if (!cameraResult.canceled && cameraResult.assets[0]) {
+      setImageUri(cameraResult.assets[0].uri);
       setResult(null);
-      analyzeImage(result.assets[0].base64!, result.assets[0].uri);
+      analyzeImage(cameraResult.assets[0].base64!, cameraResult.assets[0].uri);
     }
   };
 

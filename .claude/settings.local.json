@@ -3,7 +3,8 @@
     "allow": [
       "WebSearch",
       "Bash(npm install axios @react-native-async-storage/async-storage expo-camera expo-image-picker)",
-      "Bash(git add -A)"
+      "Bash(git add -A)",
+      "Bash(git commit -m \"$(cat <<''EOF''\nAdd Cal AI calorie tracker app with Gemini integration\n\n- Created storage service for meals and user settings using AsyncStorage\n- Created Gemini API service for AI-powered food image analysis\n- Added home screen with daily calorie tracking and macros display\n- Added food logging screen with camera and gallery image picker\n- Added food diary screen to view and manage logged meals\n- Added settings screen for API key configuration\n- Updated tab navigation with Home, Add, Diary, and Settings tabs\n- Installed required dependencies: axios, AsyncStorage, expo-camera, expo-image-picker\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nEOF\n)\")"
     ],
     "deny": [],
     "ask": []
