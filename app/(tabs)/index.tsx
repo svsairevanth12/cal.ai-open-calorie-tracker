@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StorageService, UserSettings, Meal, Exercise } from '@/services/storage';
+import { GeminiService } from '@/services/gemini';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { useFocusEffect } from '@react-navigation/native';
@@ -20,7 +21,9 @@ export default function HomeScreen() {
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [todayMeals, setTodayMeals] = useState<Meal[]>([]);
   const [todayExercises, setTodayExercises] = useState<Exercise[]>([]);
+  const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
   const colors = Colors[colorScheme ?? 'light'];
 
@@ -41,11 +44,43 @@ export default function HomeScreen() {
         const exercises = await StorageService.getExercisesForDate(new Date());
         setTodayMeals(meals);
         setTodayExercises(exercises);
+
+        // Load AI suggestions
+        loadAISuggestions(userSettings, meals, exercises);
       }
     } catch (error) {
       console.error('Failed to load data:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const loadAISuggestions = async (
+    userSettings: UserSettings,
+    meals: Meal[],
+    exercises: Exercise[]
+  ) => {
+    if (!userSettings.apiKey) return;
+
+    setLoadingSuggestions(true);
+    try {
+      const gemini = new GeminiService(userSettings.apiKey);
+      const currentCalories = meals.reduce((sum, meal) => sum + meal.calories, 0);
+      const exerciseCalories = exercises.reduce((sum, ex) => sum + ex.caloriesBurned, 0);
+
+      const suggestions = await gemini.getPersonalizedExerciseSuggestions({
+        name: userSettings.name || 'User',
+        calorieGoal: userSettings.dailyCalorieGoal || 2000,
+        currentCalories,
+        exerciseCalories,
+        recentMeals: meals.slice(0, 3).map((m) => m.name),
+      });
+
+      setAiSuggestions(suggestions);
+    } catch (error) {
+      console.error('Failed to load AI suggestions:', error);
+    } finally {
+      setLoadingSuggestions(false);
     }
   };
 
@@ -163,6 +198,26 @@ export default function HomeScreen() {
       >
         <Text style={styles.addButtonText}>+ Add Meal</Text>
       </TouchableOpacity>
+
+      {aiSuggestions.length > 0 && (
+        <View style={[styles.card, { backgroundColor: colors.card }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>🤖 AI Suggestions for You</Text>
+          {aiSuggestions.map((suggestion, index) => (
+            <View key={index} style={styles.suggestionItem}>
+              <Text style={[styles.suggestionText, { color: colors.text }]}>• {suggestion}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {loadingSuggestions && (
+        <View style={[styles.card, { backgroundColor: colors.card }]}>
+          <ActivityIndicator size="small" color={colors.tint} />
+          <Text style={[styles.loadingText, { color: colors.text }]}>
+            Getting personalized suggestions...
+          </Text>
+        </View>
+      )}
 
       <View style={[styles.card, { backgroundColor: colors.card }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>Recent Meals</Text>
@@ -312,5 +367,17 @@ const styles = StyleSheet.create({
   mealCalories: {
     fontSize: 16,
     fontWeight: '600',
+  },
+  suggestionItem: {
+    paddingVertical: 8,
+  },
+  suggestionText: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  loadingText: {
+    textAlign: 'center',
+    marginTop: 8,
+    fontSize: 14,
   },
 });

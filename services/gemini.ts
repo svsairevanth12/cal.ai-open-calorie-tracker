@@ -90,4 +90,71 @@ export class GeminiService {
       return false;
     }
   }
+
+  async getPersonalizedExerciseSuggestions(userProfile: {
+    name: string;
+    calorieGoal: number;
+    currentCalories: number;
+    exerciseCalories: number;
+    recentMeals: string[];
+  }): Promise<string[]> {
+    try {
+      const prompt = `You are a fitness coach. Based on this user profile:
+- Name: ${userProfile.name}
+- Daily calorie goal: ${userProfile.calorieGoal} kcal
+- Calories consumed today: ${userProfile.currentCalories} kcal
+- Calories burned from exercise: ${userProfile.exerciseCalories} kcal
+- Net calories: ${userProfile.currentCalories - userProfile.exerciseCalories} kcal
+- Recent meals: ${userProfile.recentMeals.join(', ')}
+
+Provide 5 personalized exercise suggestions to help them reach their goals. Consider their current activity level and make it motivating and achievable.
+
+Return ONLY a JSON array of 5 exercise suggestions as strings. Each suggestion should be 1-2 sentences.
+Example format: ["Try a 30-minute brisk walk after dinner to burn extra calories", "Add 15 minutes of yoga in the morning for flexibility"]`;
+
+      const response = await axios.post(
+        `${this.baseUrl}?key=${this.apiKey}`,
+        {
+          contents: [
+            {
+              parts: [{ text: prompt }],
+            },
+          ],
+        },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      const text = response.data.candidates[0].content.parts[0].text;
+
+      // Extract JSON array from response
+      const jsonMatch = text.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) {
+        // Return default suggestions if parsing fails
+        return [
+          'Try a 30-minute walk to boost your metabolism',
+          'Add 20 minutes of cycling for cardio health',
+          'Do 15 minutes of bodyweight exercises at home',
+          'Take the stairs instead of elevator today',
+          'Try a 10-minute HIIT workout for quick calorie burn',
+        ];
+      }
+
+      const suggestions = JSON.parse(jsonMatch[0]);
+      return Array.isArray(suggestions) ? suggestions : [];
+    } catch (error) {
+      console.error('Gemini AI suggestion error:', error);
+      // Return default suggestions on error
+      return [
+        'Try a 30-minute walk to boost your metabolism',
+        'Add 20 minutes of cycling for cardio health',
+        'Do 15 minutes of bodyweight exercises at home',
+        'Take the stairs instead of elevator today',
+        'Try a 10-minute HIIT workout for quick calorie burn',
+      ];
+    }
+  }
 }

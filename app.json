@@ -9,7 +9,12 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.calai.app",
+      "infoPlist": {
+        "NSHealthShareUsageDescription": "Cal AI needs access to your health data to track calories burned from exercises and activities.",
+        "NSHealthUpdateUsageDescription": "Cal AI needs permission to save your workout data to Apple Health."
+      }
     },
     "android": {
       "adaptiveIcon": {

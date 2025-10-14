@@ -7,10 +7,12 @@ import {
   TextInput,
   ScrollView,
   Alert,
+  Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { StorageService, Exercise } from '@/services/storage';
 import { ExerciseService, EXERCISE_TYPES } from '@/services/exercise';
+import { HealthService } from '@/services/health';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 
@@ -63,8 +65,23 @@ export default function ExerciseScreen() {
         timestamp: Date.now(),
       };
 
+      // Save to local storage
       await StorageService.saveExercise(exercise);
-      Alert.alert('Success', `Exercise logged! You burned ${caloriesBurned} calories.`);
+
+      // Save to Apple Health if on iOS
+      if (Platform.OS === 'ios') {
+        const healthInitialized = await HealthService.initialize();
+        if (healthInitialized) {
+          await HealthService.saveWorkout(exercise);
+        }
+      }
+
+      Alert.alert(
+        'Success',
+        `Exercise logged! You burned ${caloriesBurned} calories.${
+          Platform.OS === 'ios' ? ' Synced to Apple Health.' : ''
+        }`
+      );
       router.push('/(tabs)/');
     } catch (error) {
       Alert.alert('Error', 'Failed to save exercise');
