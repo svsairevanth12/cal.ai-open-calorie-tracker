@@ -1,98 +1,286 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  ActivityIndicator,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { StorageService, UserSettings, Meal } from '@/services/storage';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Colors } from '@/constants/theme';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback } from 'react';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
+  const colorScheme = useColorScheme();
+  const [settings, setSettings] = useState<UserSettings | null>(null);
+  const [todayMeals, setTodayMeals] = useState<Meal[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const colors = Colors[colorScheme ?? 'light'];
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [])
+  );
+
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const userSettings = await StorageService.getSettings();
+      setSettings(userSettings);
+
+      if (userSettings) {
+        const meals = await StorageService.getMealsForDate(new Date());
+        setTodayMeals(meals);
+      }
+    } catch (error) {
+      console.error('Failed to load data:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getTodayCalories = () => {
+    return todayMeals.reduce((sum, meal) => sum + meal.calories, 0);
+  };
+
+  const getTodayMacros = () => {
+    return {
+      protein: todayMeals.reduce((sum, meal) => sum + meal.protein, 0),
+      carbs: todayMeals.reduce((sum, meal) => sum + meal.carbs, 0),
+      fat: todayMeals.reduce((sum, meal) => sum + meal.fat, 0),
+    };
+  };
+
+  if (isLoading) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.tint} />
+      </View>
+    );
+  }
+
+  if (!settings?.apiKey) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <View style={styles.centerContent}>
+          <Text style={[styles.welcomeTitle, { color: colors.text }]}>Welcome to Cal AI</Text>
+          <Text style={[styles.welcomeText, { color: colors.text }]}>
+            Track your meals with AI-powered food recognition
+          </Text>
+          <TouchableOpacity
+            style={[styles.setupButton, { backgroundColor: colors.tint }]}
+            onPress={() => router.push('/(tabs)/settings')}
+          >
+            <Text style={styles.setupButtonText}>Setup API Key</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const todayCalories = getTodayCalories();
+  const macros = getTodayMacros();
+  const calorieGoal = settings.dailyCalorieGoal || 2000;
+  const progress = (todayCalories / calorieGoal) * 100;
+
+  return (
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={styles.content}
+    >
+      <Text style={[styles.greeting, { color: colors.text }]}>
+        Hello, {settings.name || 'User'}!
+      </Text>
+
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Today's Calories</Text>
+        <View style={styles.calorieDisplay}>
+          <Text style={[styles.calorieNumber, { color: colors.tint }]}>{todayCalories}</Text>
+          <Text style={[styles.calorieGoal, { color: colors.text }]}>/ {calorieGoal} kcal</Text>
+        </View>
+        <View style={[styles.progressBar, { backgroundColor: colors.background }]}>
+          <View
+            style={[
+              styles.progressFill,
+              {
+                backgroundColor: colors.tint,
+                width: `${Math.min(progress, 100)}%`,
+              },
+            ]}
+          />
+        </View>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Macros</Text>
+        <View style={styles.macroGrid}>
+          <View style={styles.macroItem}>
+            <Text style={[styles.macroValue, { color: colors.tint }]}>{macros.protein}g</Text>
+            <Text style={[styles.macroLabel, { color: colors.text }]}>Protein</Text>
+          </View>
+          <View style={styles.macroItem}>
+            <Text style={[styles.macroValue, { color: colors.tint }]}>{macros.carbs}g</Text>
+            <Text style={[styles.macroLabel, { color: colors.text }]}>Carbs</Text>
+          </View>
+          <View style={styles.macroItem}>
+            <Text style={[styles.macroValue, { color: colors.tint }]}>{macros.fat}g</Text>
+            <Text style={[styles.macroLabel, { color: colors.text }]}>Fat</Text>
+          </View>
+        </View>
+      </View>
+
+      <TouchableOpacity
+        style={[styles.addButton, { backgroundColor: colors.tint }]}
+        onPress={() => router.push('/(tabs)/add')}
+      >
+        <Text style={styles.addButtonText}>+ Add Meal</Text>
+      </TouchableOpacity>
+
+      <View style={[styles.card, { backgroundColor: colors.card }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Recent Meals</Text>
+        {todayMeals.length === 0 ? (
+          <Text style={[styles.emptyText, { color: colors.text }]}>
+            No meals logged today. Tap "Add Meal" to get started!
+          </Text>
+        ) : (
+          todayMeals.slice(0, 3).map((meal) => (
+            <View key={meal.id} style={styles.mealItem}>
+              <Text style={[styles.mealName, { color: colors.text }]}>{meal.name}</Text>
+              <Text style={[styles.mealCalories, { color: colors.tint }]}>
+                {meal.calories} kcal
+              </Text>
+            </View>
+          ))
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+  },
+  content: {
+    padding: 20,
+    paddingTop: 60,
+  },
+  centerContent: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
+    padding: 20,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  welcomeTitle: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    marginBottom: 12,
+    textAlign: 'center',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  welcomeText: {
+    fontSize: 16,
+    textAlign: 'center',
+    marginBottom: 32,
+    opacity: 0.7,
+  },
+  setupButton: {
+    paddingHorizontal: 32,
+    paddingVertical: 16,
+    borderRadius: 12,
+  },
+  setupButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  greeting: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    marginBottom: 24,
+  },
+  card: {
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 16,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 16,
+  },
+  calorieDisplay: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginBottom: 12,
+  },
+  calorieNumber: {
+    fontSize: 48,
+    fontWeight: 'bold',
+  },
+  calorieGoal: {
+    fontSize: 20,
+    marginLeft: 8,
+    opacity: 0.7,
+  },
+  progressBar: {
+    height: 8,
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  macroGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  macroItem: {
+    alignItems: 'center',
+  },
+  macroValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  macroLabel: {
+    fontSize: 14,
+    opacity: 0.7,
+  },
+  addButton: {
+    borderRadius: 12,
+    padding: 18,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  addButtonText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  emptyText: {
+    opacity: 0.5,
+    textAlign: 'center',
+  },
+  mealItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#eee',
+  },
+  mealName: {
+    fontSize: 16,
+  },
+  mealCalories: {
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
