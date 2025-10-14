@@ -50,7 +50,7 @@ export default function StatsScreen() {
 
   const getDataForPeriod = async (
     selectedPeriod: Period
-  ): Promise<{ calories: number[]; exercises: number[]; dateLabels: string[] }> {
+  ) => {
     const today = new Date();
     const calories: number[] = [];
     const exercises: number[] = [];

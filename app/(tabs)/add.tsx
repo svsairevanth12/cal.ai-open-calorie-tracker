@@ -35,9 +35,8 @@ export default function AddMealScreen() {
     }
 
     const pickerResult = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: 'images',
       allowsEditing: true,
-      aspect: [4, 3],
       quality: 0.8,
       base64: true,
     });
@@ -59,7 +58,6 @@ export default function AddMealScreen() {
 
     const cameraResult = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
-      aspect: [4, 3],
       quality: 0.8,
       base64: true,
     });
