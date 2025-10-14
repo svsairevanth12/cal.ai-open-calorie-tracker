@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   Alert,
 } from 'react-native';
-import { StorageService, Meal } from '@/services/storage';
+import { StorageService, Meal, Exercise } from '@/services/storage';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { useFocusEffect } from '@react-navigation/native';
@@ -16,21 +16,24 @@ import { useFocusEffect } from '@react-navigation/native';
 export default function DiaryScreen() {
   const colorScheme = useColorScheme();
   const [meals, setMeals] = useState<Meal[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
 
   const colors = Colors[colorScheme ?? 'light'];
 
   useFocusEffect(
     useCallback(() => {
-      loadMeals();
+      loadData();
     }, [])
   );
 
-  const loadMeals = async () => {
+  const loadData = async () => {
     try {
       const allMeals = await StorageService.getMealsForDate(new Date());
+      const allExercises = await StorageService.getExercisesForDate(new Date());
       setMeals(allMeals);
+      setExercises(allExercises);
     } catch (error) {
-      console.error('Failed to load meals:', error);
+      console.error('Failed to load data:', error);
     }
   };
 
@@ -43,9 +46,27 @@ export default function DiaryScreen() {
         onPress: async () => {
           try {
             await StorageService.deleteMeal(id);
-            loadMeals();
+            loadData();
           } catch (error) {
             Alert.alert('Error', 'Failed to delete meal');
+          }
+        },
+      },
+    ]);
+  };
+
+  const deleteExercise = async (id: string) => {
+    Alert.alert('Delete Exercise', 'Are you sure you want to delete this exercise?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await StorageService.deleteExercise(id);
+            loadData();
+          } catch (error) {
+            Alert.alert('Error', 'Failed to delete exercise');
           }
         },
       },
@@ -61,23 +82,32 @@ export default function DiaryScreen() {
     return meals.reduce((sum, meal) => sum + meal.calories, 0);
   };
 
+  const getTotalExerciseCalories = () => {
+    return exercises.reduce((sum, exercise) => sum + exercise.caloriesBurned, 0);
+  };
+
+  const getNetCalories = () => {
+    return getTotalCalories() - getTotalExerciseCalories();
+  };
+
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={styles.content}
     >
-      <Text style={[styles.title, { color: colors.text }]}>Food Diary</Text>
+      <Text style={[styles.title, { color: colors.text }]}>Daily Diary</Text>
 
       <View style={[styles.summaryCard, { backgroundColor: colors.card }]}>
-        <Text style={[styles.summaryLabel, { color: colors.text }]}>Today's Total</Text>
+        <Text style={[styles.summaryLabel, { color: colors.text }]}>Net Calories</Text>
         <Text style={[styles.summaryValue, { color: colors.tint }]}>
-          {getTotalCalories()} kcal
+          {getNetCalories()} kcal
         </Text>
         <Text style={[styles.mealCount, { color: colors.text }]}>
-          {meals.length} meal{meals.length !== 1 ? 's' : ''} logged
+          🍽️ {getTotalCalories()} from food • 🏃 -{getTotalExerciseCalories()} from exercise
         </Text>
       </View>
 
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>Meals</Text>
       {meals.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={[styles.emptyText, { color: colors.text }]}>No meals logged today</Text>
@@ -127,6 +157,40 @@ export default function DiaryScreen() {
                   <Text style={styles.deleteButtonText}>Delete</Text>
                 </TouchableOpacity>
               </View>
+            </View>
+          ))}
+        </View>
+      )}
+
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>Exercises</Text>
+      {exercises.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Text style={[styles.emptyText, { color: colors.text }]}>No exercises logged today</Text>
+        </View>
+      ) : (
+        <View style={styles.exercisesContainer}>
+          {exercises.map((exercise) => (
+            <View key={exercise.id} style={[styles.exerciseCard, { backgroundColor: colors.card }]}>
+              <View style={styles.exerciseInfo}>
+                <Text style={[styles.exerciseName, { color: colors.text }]}>
+                  {exercise.name}
+                </Text>
+                <Text style={[styles.exerciseDuration, { color: colors.text }]}>
+                  {exercise.duration} minutes
+                </Text>
+              </View>
+              <View style={styles.exerciseCalories}>
+                <Text style={[styles.exerciseCaloriesValue, { color: colors.tint }]}>
+                  -{exercise.caloriesBurned}
+                </Text>
+                <Text style={[styles.exerciseCaloriesLabel, { color: colors.text }]}>kcal</Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.deleteButton, { backgroundColor: '#ff4444' }]}
+                onPress={() => deleteExercise(exercise.id)}
+              >
+                <Text style={styles.deleteButtonText}>Delete</Text>
+              </TouchableOpacity>
             </View>
           ))}
         </View>
@@ -231,5 +295,46 @@ const styles = StyleSheet.create({
   deleteButtonText: {
     color: '#fff',
     fontWeight: '600',
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    marginTop: 16,
+    marginBottom: 12,
+  },
+  exercisesContainer: {
+    gap: 16,
+    marginBottom: 24,
+  },
+  exerciseCard: {
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+  },
+  exerciseInfo: {
+    marginBottom: 12,
+  },
+  exerciseName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  exerciseDuration: {
+    fontSize: 14,
+    opacity: 0.7,
+  },
+  exerciseCalories: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginBottom: 12,
+  },
+  exerciseCaloriesValue: {
+    fontSize: 28,
+    fontWeight: 'bold',
+  },
+  exerciseCaloriesLabel: {
+    fontSize: 14,
+    marginLeft: 4,
+    opacity: 0.7,
   },
 });

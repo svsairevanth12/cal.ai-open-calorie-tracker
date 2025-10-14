@@ -11,6 +11,15 @@ export interface Meal {
   timestamp: number;
 }
 
+export interface Exercise {
+  id: string;
+  name: string;
+  duration: number;
+  caloriesBurned: number;
+  type: string;
+  timestamp: number;
+}
+
 export interface UserSettings {
   apiKey: string;
   dailyCalorieGoal: number;
@@ -19,6 +28,7 @@ export interface UserSettings {
 
 const KEYS = {
   MEALS: '@cal_ai_meals',
+  EXERCISES: '@cal_ai_exercises',
   SETTINGS: '@cal_ai_settings',
 };
 
@@ -71,7 +81,38 @@ export const StorageService = {
     await AsyncStorage.setItem(KEYS.MEALS, JSON.stringify(filtered));
   },
 
+  // Exercises
+  async saveExercise(exercise: Exercise): Promise<void> {
+    const exercises = await this.getExercises();
+    exercises.unshift(exercise);
+    await AsyncStorage.setItem(KEYS.EXERCISES, JSON.stringify(exercises));
+  },
+
+  async getExercises(): Promise<Exercise[]> {
+    const data = await AsyncStorage.getItem(KEYS.EXERCISES);
+    return data ? JSON.parse(data) : [];
+  },
+
+  async getExercisesForDate(date: Date): Promise<Exercise[]> {
+    const exercises = await this.getExercises();
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    return exercises.filter(
+      (exercise) =>
+        exercise.timestamp >= startOfDay.getTime() && exercise.timestamp <= endOfDay.getTime()
+    );
+  },
+
+  async deleteExercise(id: string): Promise<void> {
+    const exercises = await this.getExercises();
+    const filtered = exercises.filter((exercise) => exercise.id !== id);
+    await AsyncStorage.setItem(KEYS.EXERCISES, JSON.stringify(filtered));
+  },
+
   async clearAllData(): Promise<void> {
-    await AsyncStorage.multiRemove([KEYS.MEALS, KEYS.SETTINGS]);
+    await AsyncStorage.multiRemove([KEYS.MEALS, KEYS.EXERCISES, KEYS.SETTINGS]);
   },
 };

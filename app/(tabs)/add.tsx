@@ -13,6 +13,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { StorageService, Meal } from '@/services/storage';
 import { GeminiService } from '@/services/gemini';
+import { ExerciseService } from '@/services/exercise';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 
@@ -186,6 +187,25 @@ export default function AddMealScreen() {
             </View>
           </View>
 
+          <View style={[styles.suggestionCard, { backgroundColor: colors.background }]}>
+            <Text style={[styles.suggestionTitle, { color: colors.text }]}>
+              💪 Burn These Calories
+            </Text>
+            <Text style={[styles.suggestionSubtitle, { color: colors.text }]}>
+              Try these exercises to burn {result.calories} calories:
+            </Text>
+            {ExerciseService.suggestExercisesToBurnCalories(result.calories)
+              .slice(0, 3)
+              .map((suggestion, index) => (
+                <View key={index} style={styles.suggestionItem}>
+                  <Text style={styles.suggestionIcon}>{suggestion.icon}</Text>
+                  <Text style={[styles.suggestionText, { color: colors.text }]}>
+                    {suggestion.exercise}: {suggestion.duration} min
+                  </Text>
+                </View>
+              ))}
+          </View>
+
           <View style={styles.actionRow}>
             <TouchableOpacity
               style={[styles.secondaryButton, { backgroundColor: colors.background }]}
@@ -309,5 +329,32 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+  },
+  suggestionCard: {
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+  },
+  suggestionTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginBottom: 8,
+  },
+  suggestionSubtitle: {
+    fontSize: 14,
+    opacity: 0.7,
+    marginBottom: 12,
+  },
+  suggestionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  suggestionIcon: {
+    fontSize: 24,
+    marginRight: 12,
+  },
+  suggestionText: {
+    fontSize: 16,
   },
 });

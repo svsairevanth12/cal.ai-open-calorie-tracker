@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { StorageService, UserSettings, Meal } from '@/services/storage';
+import { StorageService, UserSettings, Meal, Exercise } from '@/services/storage';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
 import { useFocusEffect } from '@react-navigation/native';
@@ -19,6 +19,7 @@ export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const [settings, setSettings] = useState<UserSettings | null>(null);
   const [todayMeals, setTodayMeals] = useState<Meal[]>([]);
+  const [todayExercises, setTodayExercises] = useState<Exercise[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   const colors = Colors[colorScheme ?? 'light'];
@@ -37,7 +38,9 @@ export default function HomeScreen() {
 
       if (userSettings) {
         const meals = await StorageService.getMealsForDate(new Date());
+        const exercises = await StorageService.getExercisesForDate(new Date());
         setTodayMeals(meals);
+        setTodayExercises(exercises);
       }
     } catch (error) {
       console.error('Failed to load data:', error);
@@ -48,6 +51,14 @@ export default function HomeScreen() {
 
   const getTodayCalories = () => {
     return todayMeals.reduce((sum, meal) => sum + meal.calories, 0);
+  };
+
+  const getTodayExerciseCalories = () => {
+    return todayExercises.reduce((sum, exercise) => sum + exercise.caloriesBurned, 0);
+  };
+
+  const getNetCalories = () => {
+    return getTodayCalories() - getTodayExerciseCalories();
   };
 
   const getTodayMacros = () => {
@@ -86,9 +97,11 @@ export default function HomeScreen() {
   }
 
   const todayCalories = getTodayCalories();
+  const exerciseCalories = getTodayExerciseCalories();
+  const netCalories = getNetCalories();
   const macros = getTodayMacros();
   const calorieGoal = settings.dailyCalorieGoal || 2000;
-  const progress = (todayCalories / calorieGoal) * 100;
+  const progress = (netCalories / calorieGoal) * 100;
 
   return (
     <ScrollView
@@ -100,10 +113,18 @@ export default function HomeScreen() {
       </Text>
 
       <View style={[styles.card, { backgroundColor: colors.card }]}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Today's Calories</Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Net Calories</Text>
         <View style={styles.calorieDisplay}>
-          <Text style={[styles.calorieNumber, { color: colors.tint }]}>{todayCalories}</Text>
+          <Text style={[styles.calorieNumber, { color: colors.tint }]}>{netCalories}</Text>
           <Text style={[styles.calorieGoal, { color: colors.text }]}>/ {calorieGoal} kcal</Text>
+        </View>
+        <View style={styles.calorieBreakdown}>
+          <Text style={[styles.breakdownText, { color: colors.text }]}>
+            🍽️ Food: {todayCalories} kcal
+          </Text>
+          <Text style={[styles.breakdownText, { color: colors.text }]}>
+            🏃 Exercise: -{exerciseCalories} kcal
+          </Text>
         </View>
         <View style={[styles.progressBar, { backgroundColor: colors.background }]}>
           <View
@@ -227,6 +248,15 @@ const styles = StyleSheet.create({
   calorieGoal: {
     fontSize: 20,
     marginLeft: 8,
+    opacity: 0.7,
+  },
+  calorieBreakdown: {
+    marginTop: 12,
+    marginBottom: 12,
+    gap: 4,
+  },
+  breakdownText: {
+    fontSize: 14,
     opacity: 0.7,
   },
   progressBar: {
